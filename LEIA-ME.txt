@@ -1,0 +1,70 @@
+EROS APK CLOUD — PACOTE DE COMPILAÇÃO
+====================================
+
+O que este pacote faz
+- Site para enviar HTML/ZIP, escolher o HTML principal, nome e ícone.
+- Cloudflare Worker recebe os arquivos e usa a API do GitHub com token guardado como secret.
+- Worker cria uma pasta de projeto no repositório e dispara GitHub Actions.
+- GitHub Actions cria um app Android com Capacitor e compila um APK debug.
+- APK fica disponível em Actions > execução concluída > Artifacts.
+
+IMPORTANTE: este pacote não pode estar 100% conectado sem suas contas.
+Você precisa fazer a configuração inicial abaixo. Não coloque o token do GitHub no HTML,
+no JavaScript do site, nem em mensagens públicas. O Worker é o único lugar que recebe o token.
+
+1) CRIAR REPOSITÓRIO GITHUB
+- Crie um repositório PRIVADO chamado eros-apk-builder.
+- Envie para ele o conteúdo desta pasta (site/, worker/, .github/).
+- Em Settings > Actions > General, habilite workflows se estiverem desativados.
+- O workflow precisa estar em .github/workflows/android-build.yml na branch main.
+
+2) CONFIGURAR TOKEN GITHUB
+- Crie um fine-grained personal access token limitado SOMENTE ao repositório eros-apk-builder.
+- Permissões necessárias: Contents: Read and write; Actions: Read and write; Metadata: Read.
+- Não compartilhe esse token. Ele será salvo como secret do Cloudflare Worker.
+
+3) PUBLICAR O WORKER
+- Instale Wrangler em um ambiente com Node.js ou use o painel Cloudflare Workers.
+- Entre na pasta worker e ajuste GITHUB_OWNER, GITHUB_REPO e GITHUB_BRANCH no wrangler.toml.
+- Configure também a chave privada de acesso do endpoint: `npx wrangler secret put EROS_ACCESS_KEY` (use uma senha longa e exclusiva).
+- Faça deploy com Wrangler:
+    npx wrangler login
+    npx wrangler secret put GITHUB_TOKEN
+    npx wrangler deploy
+- Quando solicitado, cole o token diretamente no terminal/painel seguro.
+- O endereço gerado será parecido com https://eros-apk-builder.seu-subdominio.workers.dev
+
+4) CONECTAR O SITE
+- Publique o conteúdo de site/ no Cloudflare Pages ou Netlify.
+- Abra o site, cole o endereço do Worker no campo "Conexão do compilador" e toque fora do campo.
+- O endereço fica salvo somente no navegador desse dispositivo.
+
+5) GERAR O PRIMEIRO APK
+- Envie um ZIP ou HTML e escolha nome e ícone.
+- Toque em "Preparar aplicativo Android".
+- O site enviará os arquivos para o Worker; ele criará um commit e acionará Actions.
+- Abra o link "Acompanhar compilação".
+- Quando a execução terminar com sucesso, abra Artifacts e baixe o APK.
+- Instale o APK no Android. O Android pode solicitar autorização para instalar apps dessa origem.
+
+LIMITAÇÕES E SEGURANÇA
+- O APK inicial é um APK debug assinado automaticamente para instalação/testes pessoais; não é publicação Play Store.
+- O token GitHub e a chave de acesso ficam como secrets no Worker, nunca embutidos no código do site. A chave de acesso é digitada no site e salva localmente no navegador.
+- A primeira versão limita o envio a 12 MB de conteúdo base64 e 250 arquivos.
+- O Worker usa GitHub API e cria uma pasta projects/<job-id> no repositório a cada build.
+- Os projetos enviados permanecem no repositório até serem removidos manualmente. Use repositório privado.
+- Recursos web externos (APIs, mapas, imagens remotas) ainda podem exigir internet. Arquivos locais do ZIP são empacotados no app.
+- HTML/JS fornecido é conteúdo não confiável. Não envie projetos desconhecidos. Builds são isolados em runners hospedados pelo GitHub.
+- A compilação é feita por GitHub-hosted runner e pode consumir minutos/limites de uso da conta.
+- Para ícone, envie PNG quadrado. O workflow gera tamanhos de launcher básicos.
+- Para compatibilidade offline, prefira caminhos relativos e inclua CSS, JS, fontes e imagens no ZIP. Service Worker não é necessário para arquivos locais empacotados.
+
+DIAGNÓSTICO
+- "Resource not accessible by integration": revise as permissões Contents e Actions do token.
+- "Workflow not found": confira se android-build.yml está na branch configurada e no caminho correto.
+- "Not Found": confira owner/repo/branch e o token.
+- Build falhou: abra a execução do Actions e consulte o passo Android/Gradle.
+
+ESTADO HONESTO
+O pacote contém o site, o Worker e o workflow de compilação. A conexão só passa a funcionar depois que você
+criar o repositório, configurar o token e publicar o Worker. Não há como preencher essas credenciais por você.

@@ -1,0 +1,11 @@
+{
+  "name": "Eros APK Cloud",
+  "version": "0.2.0",
+  "build": "GitHub Actions + Capacitor Android",
+  "default_mode": "offline-first",
+  "requires_user_setup": [
+    "GitHub private repository",
+    "GitHub fine-grained token",
+    "Cloudflare Worker deployment"
+  ]
+}

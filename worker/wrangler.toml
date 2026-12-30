@@ -1,0 +1,8 @@
+name = "eros-apk-builder"
+main = "worker.js"
+compatibility_date = "2026-12-30"
+
+[vars]
+GITHUB_OWNER = "COLOQUE_SEU_USUARIO"
+GITHUB_REPO = "eros-apk-builder"
+GITHUB_BRANCH = "main"
