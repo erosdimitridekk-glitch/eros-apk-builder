@@ -1,6 +1,6 @@
 name: Eros APK Builder
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       job_id:
