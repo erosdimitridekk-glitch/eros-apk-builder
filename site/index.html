@@ -271,7 +271,10 @@ function downloadBlob(blob, filename) {
 const API_URL_KEY = "EROS_APK_API_URL";
 $("buildBtn").addEventListener("click", async () => {
  if (!entries.length || !standaloneHtml) return;
- const apiUrl = (localStorage.getItem(API_URL_KEY) || "").trim();
+ const apiUrl = (
+ window.EROS_CONFIG?.API_URL ||
+ localStorage.getItem(API_URL_KEY) ||
+ "").trim().replace(/\/+$/, "");
  if (!apiUrl) {
   $("buildResult").textContent = "Configure primeiro o endereço do Eros APK Cloud Worker no arquivo site/config.js ou nas configurações do projeto.";
   return;
