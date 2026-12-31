@@ -32,8 +32,9 @@ jobs:
           node-version: "20"
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
+        uses: android-actions/setup-android@v4
+ with:
+          packages: plataform-tools
       - name: Instalar componentes do Android
         run: |
           yes | sdkmanager --licenses >/dev/null
