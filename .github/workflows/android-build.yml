@@ -1,1 +1,39 @@
+name: Eros APK Builder
 
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "ID do projeto"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar projeto
+        run: |
+          echo "Projeto: ${{ inputs.job_id }}"
+          ls -la projects/${{ inputs.job_id }}/
+
+      - name: Verificar arquivos
+        run: |
+          test -f projects/${{ inputs.job_id }}/eros-config.json
+          test -d projects/${{ inputs.job_id }}/web
+
+      - name: Finalizar verificação
+        run: echo "Projeto recebido com sucesso!"
