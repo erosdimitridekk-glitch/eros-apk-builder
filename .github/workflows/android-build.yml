@@ -1,0 +1,167 @@
+name: Eros APK Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "ID do projeto"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar APK Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar componentes do Android
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Validar e preparar projeto web
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          if [[ ! "$JOB_ID" =~ ^[a-f0-9]{20}$ ]]; then
+            echo "ID de projeto inválido."
+            exit 1
+          fi
+
+          PROJECT_DIR="projects/$JOB_ID"
+          test -f "$PROJECT_DIR/eros-config.json"
+          test -d "$PROJECT_DIR/web"
+
+          node <<'NODE'
+          const fs = require("fs");
+          const path = require("path");
+
+          const id = process.env.JOB_ID;
+          const projectDir = path.join("projects", id);
+          const config = JSON.parse(
+            fs.readFileSync(path.join(projectDir, "eros-config.json"), "utf8")
+          );
+
+          const appName = String(config.appName || "Meu Aplicativo").trim().slice(0, 40);
+          const appId = String(config.appId || "com.erosapk.meuapp").toLowerCase();
+
+          if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) {
+            throw new Error("Identificador Android inválido.");
+          }
+
+          const entryFile = String(config.entryFile || "index.html").replace(/\\/g, "/");
+          if (
+            !entryFile ||
+            entryFile.startsWith("/") ||
+            entryFile.split("/").some(part => !part || part === "." || part === "..")
+          ) {
+            throw new Error("Caminho do HTML principal inválido.");
+          }
+
+          const webSource = path.join(projectDir, "web");
+          const selectedEntry = path.join(webSource, entryFile);
+
+          if (!fs.existsSync(selectedEntry) || !fs.statSync(selectedEntry).isFile()) {
+            throw new Error("HTML principal não encontrado: " + entryFile);
+          }
+
+          fs.rmSync("www", { recursive: true, force: true });
+          fs.mkdirSync("www", { recursive: true });
+          fs.cpSync(webSource, "www", { recursive: true });
+
+          // O Capacitor abre www/index.html. Se o HTML escolhido estiver
+          // numa subpasta, o redirecionamento mantém os caminhos relativos.
+          if (entryFile !== "index.html") {
+            const target = entryFile
+              .split("/")
+              .map(part => encodeURIComponent(part))
+              .join("/");
+
+            fs.writeFileSync(
+              path.join("www", "index.html"),
+              `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>location.replace(${JSON.stringify(target)});</script><noscript><a href="${target}">Abrir aplicativo</a></noscript></body></html>`
+            );
+          }
+
+          fs.writeFileSync("capacitor.config.json", JSON.stringify({
+            appId,
+            appName,
+            webDir: "www"
+          }, null, 2));
+
+          console.log("Projeto preparado:", appName, appId, "HTML:", entryFile);
+          NODE
+
+      - name: Instalar Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/android@6
+          npm install --save-dev @capacitor/cli@6 @capacitor/assets sharp
+
+      - name: Criar projeto Android
+        run: npx cap add android
+
+      - name: Gerar ícone personalizado
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          ICON="projects/$JOB_ID/icon.png"
+          export ICON
+
+          if [ -f "$ICON" ]; then
+            mkdir -p assets
+
+            node -e '
+              const sharp = require("sharp");
+              sharp(process.env.ICON)
+                .rotate()
+                .resize(1024, 1024, {
+                  fit: "contain",
+                  background: "#ffffff"
+                })
+                .png()
+                .toFile("assets/icon.png")
+                .then(() => console.log("Ícone preparado em 1024x1024."));
+            '
+
+            npx capacitor-assets generate --android
+          else
+            echo "Nenhum ícone personalizado enviado; será usado o ícone padrão."
+          fi
+
+      - name: Sincronizar projeto Android
+        run: npx cap sync android
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Disponibilizar APK para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eros-APK-${{ inputs.job_id }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
