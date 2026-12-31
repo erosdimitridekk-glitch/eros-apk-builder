@@ -2,7 +2,7 @@ const GH = "https://api.github.com";
 const json = (data, status=200) => new Response(JSON.stringify(data), {
   status, headers: {"content-type":"application/json; charset=utf-8",
   "access-control-allow-origin":"*", "access-control-allow-methods":"POST,OPTIONS",
-  "access-control-allow-headers":"Content-Type"}
+  "access-control-allow-headers":"Content-Type, X-EROS-KEY"}
 });
 async function gh(env, path, options={}) {
   const res = await fetch(GH + path, {
